@@ -56,6 +56,16 @@ const P=[
 ["São Sebastião: Juréia",-23.763,-45.775,170]];
 let S=P.map(p=>p[0]);
 try{const v=JSON.parse(localStorage.getItem("picos"));if(Array.isArray(v))S=v}catch(e){}
+// páginas de cada pico: [Surfguru, Waves]
+const G="https://surfguru.com.br/forecast/brasil/sao-paulo/",V="https://www.waves.com.br/surf/ondas/picos/sp/";
+const L={
+"Itanhaém: Praia do Centro (Praião)":["itanhaem/praia-do-centro","itanhaem/praiao/"],
+"Itanhaém: Praia dos Pescadores":["itanhaem/praia-pescadores","itanhaem/pescadores/"],
+"Itanhaém: Praia do Sonho":["itanhaem/praia-dos-sonhos","itanhaem/sonhos-meio/"],
+"Itanhaém: Cibratel":["itanhaem/praia-cibratel","itanhaem/cibratel-canto/"],
+"São Sebastião: Maresias":["sao-sebastiao/praia-maresias","sao-sebastiao/maresias/"],
+"São Sebastião: Juréia":["sao-sebastiao/praia-da-jureia","sao-sebastiao/jureia/"]};
+const links=n=>`<p style="margin-top:-6px">Ver em: `+[["Surfguru",G+L[n][0]],["Waves",V+L[n][1]]].map(([t,u])=>`<a href="${u}" target="_blank" rel="noopener" style="color:var(--ac);font-weight:700;margin-right:16px">${t}</a>`).join("")+"</p>";
 const $=id=>document.getElementById(id);
 const pt=g=>["N","NE","L","SE","S","SO","O","NO"][Math.round(g/45)%8];
 const dif=(a,b)=>Math.abs((a-b+540)%360-180);
@@ -78,7 +88,7 @@ async function card(p){
   const q=`?latitude=${p[1]}&longitude=${p[2]}&timezone=America%2FSao_Paulo&forecast_days=16&hourly=`;
   try{
     const [m,w]=await Promise.all([
-      get("https://marine-api.open-meteo.com/v1/marine"+q+"wave_height,swell_wave_height,swell_wave_period,swell_wave_direction,sea_surface_temperature"),
+      get("https://marine-api.open-meteo.com/v1/marine"+q+"wave_height,swell_wave_height,swell_wave_period,swell_wave_direction,sea_surface_temperature,sea_level_height_msl"),
       get("https://api.open-meteo.com/v1/forecast"+q+"wind_speed_10m,wind_direction_10m,temperature_2m,uv_index&daily=sunrise,sunset")]);
     const M=m.hourly,W=w.hourly;
     // completa com o GFS Wave (16 dias) onde o modelo padrão não tem dados
@@ -110,9 +120,19 @@ async function card(p){
         if(!top||pts>top.pts)top={pts,hr,n:x.n};
       }
       return top?`${top.hr}h (${top.n})`:"sem condição"};
+    // maré alta e baixa: picos e vales do nível do mar (estimativa horária)
+    const mare=d=>{
+      const n=M.sea_level_height_msl||[],r=[];
+      for(let i=Math.max(1,d*24);i<d*24+24&&i<n.length-1;i++){
+        const a=n[i-1],b=n[i],c=n[i+1];
+        if(a==null||b==null||c==null)continue;
+        const tipoMare=b>a&&b>=c?"alta":b<a&&b<=c?"baixa":"";
+        if(tipoMare)r.push(`${tipoMare} ${i%24}h`);
+      }
+      return r.join(", ")||"–"};
     const clima=(i,d)=>{
       const uv=W.uv_index.slice(d*24,d*24+24).filter(x=>x!=null);
-      return`<b>Melhor horário: ${melhor(d)}</b><br>Água ${grau(M.sea_surface_temperature[i])}, ar ${grau(W.temperature_2m[i])}, UV máx. ${uv.length?Math.round(Math.max(...uv)):"–"}<br>Primeira claridade ${claridade(w.daily.sunrise[d])}<br>Sol: nasce ${w.daily.sunrise[d]?.slice(11)??"–"}, se põe ${w.daily.sunset[d]?.slice(11)??"–"}`};
+      return`<b>Melhor horário: ${melhor(d)}</b><br>Água ${grau(M.sea_surface_temperature[i])}, ar ${grau(W.temperature_2m[i])}, UV máx. ${uv.length?Math.round(Math.max(...uv)):"–"}<br>Maré (estimada): ${mare(d)}<br>Primeira claridade ${claridade(w.daily.sunrise[d])}<br>Sol: nasce ${w.daily.sunrise[d]?.slice(11)??"–"}, se põe ${w.daily.sunset[d]?.slice(11)??"–"}`};
     const info=i=>{
       const h=M.wave_height[i],per=M.swell_wave_period[i],sd=M.swell_wave_direction[i],v=W.wind_speed_10m[i],vd=W.wind_direction_10m[i];
       const seta=g=>g==null?"":`<i style="transform:rotate(${g+180}deg)">↑</i>`;
@@ -128,19 +148,17 @@ async function card(p){
       const top=xs.reduce((m,[,x])=>(x.h??-1)>(m.h??-1)?x:m,xs[0][1]);
       barras.push({h:top.h||0,n:top.n,dia});
       if(d===7)tab+=`<p><b>Daqui pra frente é só tendência</b></p>`;
-      tab+=`<table><caption>${dia}</caption><tr><td colspan="5">${clima(d*24+12,d)}</tr><tr><th>Hora<th>Onda<th>Swell<th>Vento<th>Nota</tr>`+xs.map(([hr,x])=>`<tr><td>${hr}h<td><b>${f(x.h)}</b> m<td>${x.sw}<td>${x.ve}<td><span class="tag ${x.n}">${x.n}</span></tr>`).join("")+"</table>";
+      tab+=`<table><caption>${dia}</caption><tr><td colspan="5">${clima(d*24+12,d)}</tr><tr><th>Hora<th>Onda<th>Swell<th>Vento<th>Nota</tr>`+xs.map(([hr,x])=>`<tr><td>${hr}h<td><b>${f(x.h)}</b> m<td>${x.sw}<td>${x.ve}<td><span class="tag ${x.n}">${x.n}</span></tr>`).join("")+"</table>"+links(p[0]);
     }
     const max=Math.max(1,...barras.map(x=>x.h));
     html+=`<div class="graf">`+barras.map(x=>`<div class="${x.n}" title="${x.dia}: ${f(x.h)} m" style="height:${x.h/max*100}%"></div>`).join("")+`</div><div class="eixo"><span>hoje</span><span>maior onda por dia, até ${f(max)} m</span><span>${barras.length} dias</span></div><br>`+tab;
-    const sites=[["Surfguru","https://surfguru.com.br"],["Waves","https://www.waves.com.br"]];
-    if(p[0].startsWith("Itanhaém"))sites.push(["Surf-Forecast","https://www.surf-forecast.com/breaks/Itanhaem/forecasts/latest"]);
-    html+=`<p>Comparar em: `+sites.map(([n,u])=>`<a style="color:var(--ac);margin-right:14px" href="${u}" target="_blank" rel="noopener">${n}</a>`).join("")+"</p>";
     el.innerHTML=html;
   }catch(e){
     el.innerHTML=`<summary><span class="n">${p[0]}</span><br><small>Não carregou. Verifique a internet e toque em Atualizar previsão.</small></summary>`;
   }
 }
-function render(){$("lista").innerHTML="";P.filter(p=>S.includes(p[0])).forEach(card)}
+let ultima=0;
+function render(){ultima=Date.now();$("lista").innerHTML="";P.filter(p=>S.includes(p[0])).forEach(card)}
 P.forEach(p=>{
   const l=document.createElement("label"),c=document.createElement("input");
   c.type="checkbox";c.checked=S.includes(p[0]);
@@ -148,7 +166,7 @@ P.forEach(p=>{
   l.append(c," "+p[0]);$("sel").append(l);
 });
 $("up").onclick=render;
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)render()});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&Date.now()-ultima>18e5)render()});
 render();
 </script>
 </body>
