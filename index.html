@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ondas">
+<title>Ondas dos meus picos</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eef4f3;--card:#fff;--tx:#06303a;--mu:#547780;--ac:#047b8a;--ln:#d5e5e5;--boa:#bff0cf;--reg:#ffe7a8;--fra:#f8cfc4}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#04161c;--card:#0c262e;--tx:#e8f6f5;--mu:#8fb3b9;--ac:#5ed3d6;--ln:#1b3d46;--boa:#14532f;--reg:#5c4708;--fra:#5a251c}}
+body{margin:0 auto;max-width:600px;font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:var(--tx);padding:0 14px calc(env(safe-area-inset-bottom) + 24px)}
+h1{margin:0 -14px 16px;padding:calc(env(safe-area-inset-top) + 36px) 20px 42px;font:800 2.6rem/1 "Barlow Condensed",sans-serif;color:#fff;background:linear-gradient(160deg,#032f45,#067f8c 70%,#35c2b8);border-radius:0 0 50% 50%/0 0 28px 28px}
+details{background:var(--card);border-radius:18px;padding:16px;margin-bottom:12px}
+summary{cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+label{display:block;padding:9px 0}
+input{accent-color:var(--ac);width:18px;height:18px;vertical-align:-3px}
+.n{font-weight:700}
+.h{font:800 3.6rem/1.1 "Barlow Condensed",sans-serif;color:var(--ac);margin-right:10px}
+small{color:var(--mu)}
+.tag{display:inline-block;padding:3px 10px;border-radius:99px;font-size:.8rem;font-weight:600;background:var(--ln)}
+.boa{background:var(--boa)}.regular{background:var(--reg)}.fraca{background:var(--fra)}
+.dia{border-top:1px solid var(--ln);padding:10px 0}
+.g{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
+.c{border-radius:10px;padding:8px 4px;text-align:center;background:var(--ln);font-size:.75rem}
+.c b{display:block;font:800 1.5rem "Barlow Condensed",sans-serif}
+button{width:100%;font:600 1rem system-ui;background:var(--ac);color:var(--bg);border:0;border-radius:14px;padding:14px}
+.graf{display:flex;align-items:flex-end;gap:3px;height:96px;margin:14px 0 4px}
+.graf div{flex:1;border-radius:4px 4px 0 0;background:var(--ac);min-height:2px}
+.graf .boa{background:#22a85a}.graf .regular{background:#e0a100}.graf .fraca{background:#d9573b}
+.eixo{display:flex;justify-content:space-between;font-size:.7rem;color:var(--mu)}
+table{width:100%;border-collapse:collapse;font-size:.8rem;text-align:center;margin-bottom:14px}
+caption{text-align:left;font-weight:700;background:#063e54;color:#fff;padding:7px 10px;border-radius:8px 8px 0 0}
+th{font-weight:400;color:var(--mu);padding:5px 2px}
+td{padding:7px 2px;border-top:1px solid var(--ln)}
+td b{font:800 1.3rem "Barlow Condensed",sans-serif}
+i{display:inline-block;font-style:normal;font-weight:700;color:var(--ac)}
+</style>
+</head>
+<body>
+<h1>Ondas dos meus picos</h1>
+<details><summary>Escolher picos</summary><div id="sel"></div></details>
+<div id="lista"></div>
+<button id="up">Atualizar previsão</button>
+<p><small>Dados: Open-Meteo.com. Modelo global: coordenadas e orientação das praias são aproximadas, e picos vizinhos podem mostrar números iguais. A nota é uma estimativa simples. Confira o mar antes de entrar.</small></p>
+<script>
+// nome, lat, lon, direção para onde a praia olha (graus)
+const P=[
+["Itanhaém: Praia do Centro (Praião)",-24.180,-46.776,140],
+["Itanhaém: Praia dos Pescadores",-24.191,-46.791,120],
+["Itanhaém: Praia do Sonho",-24.196,-46.798,130],
+["Itanhaém: Cibratel",-24.210,-46.820,140],
+["São Sebastião: Maresias",-23.794,-45.565,170],
+["São Sebastião: Juréia",-23.763,-45.775,170]];
+let S=P.map(p=>p[0]);
+try{const v=JSON.parse(localStorage.getItem("picos"));if(Array.isArray(v))S=v}catch(e){}
+const $=id=>document.getElementById(id);
+const pt=g=>["N","NE","L","SE","S","SO","O","NO"][Math.round(g/45)%8];
+const dif=(a,b)=>Math.abs((a-b+540)%360-180);
+const f=n=>n==null?"–":n.toFixed(1).replace(".",",");
+function nota(h,per,sd,v,vd,face){
+  if(h==null||v==null)return"sem dados";
+  let n=0;
+  if(h>=.6&&h<=2.5)n+=2;else if(h>=.4)n+=1;
+  if(per>=10)n+=2;else if(per>=8)n+=1;
+  if(dif(sd,face)<60)n+=1;
+  if(v<8||dif(vd,face)>120)n+=2;else if(v>18)n-=2;
+  if(h<.4)return"flat";
+  return n>=6?"boa":n>=4?"regular":"fraca";
+}
+async function get(url){const r=await fetch(url);if(!r.ok)throw 0;return r.json()}
+async function card(p){
+  const el=document.createElement("details");
+  el.innerHTML=`<summary><span class="n">${p[0]}</span><br><small>Carregando…</small></summary>`;
+  $("lista").append(el);
+  const q=`?latitude=${p[1]}&longitude=${p[2]}&timezone=America%2FSao_Paulo&forecast_days=16&hourly=`;
+  try{
+    const [m,w]=await Promise.all([
+      get("https://marine-api.open-meteo.com/v1/marine"+q+"wave_height,swell_wave_period,swell_wave_direction"),
+      get("https://api.open-meteo.com/v1/forecast"+q+"wind_speed_10m,wind_direction_10m")]);
+    const M=m.hourly,W=w.hourly;
+    const info=i=>{
+      const h=M.wave_height[i],per=M.swell_wave_period[i],sd=M.swell_wave_direction[i],v=W.wind_speed_10m[i],vd=W.wind_direction_10m[i];
+      const seta=g=>g==null?"":`<i style="transform:rotate(${g+180}deg)">↑</i>`;
+      return{h,n:nota(h,per,sd,v,vd,p[3]),sw:h==null?"–":`${seta(sd)} ${pt(sd)}<br>${f(per)} s`,ve:v==null?"–":`${seta(vd)} ${pt(vd)}<br>${Math.round(v)} km/h`,t:h==null?"sem dados":`swell ${pt(sd)} ${f(per)} s, vento ${pt(vd)} ${Math.round(v)} km/h`}};
+    const hora=+new Intl.DateTimeFormat("en-GB",{hour:"2-digit",hourCycle:"h23",timeZone:"America/Sao_Paulo"}).format(new Date());
+    const a=info(hora);
+    let html=`<summary><span class="n">${p[0]}</span><br><span class="h">${f(a.h)} m</span><span class="tag ${a.n}">${a.n}</span><br><small>Agora: ${a.t}</small></summary>`;
+    let barras=[],tab="";
+    for(let d=0;d<M.time.length/24;d++){
+      const data=new Date(M.time[d*24]);
+      const dia=data.toLocaleDateString("pt-BR",{weekday:"long",day:"2-digit",month:"2-digit"});
+      const xs=[6,9,12,15,17].map(hr=>[hr,info(d*24+hr)]);
+      const top=xs.reduce((m,[,x])=>(x.h??-1)>(m.h??-1)?x:m,xs[0][1]);
+      barras.push({h:top.h||0,n:top.n,dia});
+      if(d===7)tab+=`<p><b>Daqui pra frente é só tendência</b></p>`;
+      tab+=`<table><caption>${dia}</caption><tr><th>Hora<th>Onda<th>Swell<th>Vento<th>Nota</tr>`+xs.map(([hr,x])=>`<tr><td>${hr}h<td><b>${f(x.h)}</b> m<td>${x.sw}<td>${x.ve}<td><span class="tag ${x.n}">${x.n}</span></tr>`).join("")+"</table>";
+    }
+    const max=Math.max(1,...barras.map(x=>x.h));
+    html+=`<div class="graf">`+barras.map(x=>`<div class="${x.n}" title="${x.dia}: ${f(x.h)} m" style="height:${x.h/max*100}%"></div>`).join("")+`</div><div class="eixo"><span>hoje</span><span>maior onda por dia, até ${f(max)} m</span><span>${barras.length} dias</span></div><br>`+tab;
+    el.innerHTML=html;
+  }catch(e){
+    el.innerHTML=`<summary><span class="n">${p[0]}</span><br><small>Não carregou. Verifique a internet e toque em Atualizar previsão.</small></summary>`;
+  }
+}
+function render(){$("lista").innerHTML="";P.filter(p=>S.includes(p[0])).forEach(card)}
+P.forEach(p=>{
+  const l=document.createElement("label"),c=document.createElement("input");
+  c.type="checkbox";c.checked=S.includes(p[0]);
+  c.onchange=()=>{S=c.checked?[...S,p[0]]:S.filter(n=>n!==p[0]);try{localStorage.setItem("picos",JSON.stringify(S))}catch(e){}render()};
+  l.append(c," "+p[0]);$("sel").append(l);
+});
+$("up").onclick=render;
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)render()});
+render();
+</script>
+</body>
+</html>
