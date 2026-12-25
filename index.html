@@ -78,13 +78,13 @@ async function card(p){
   const q=`?latitude=${p[1]}&longitude=${p[2]}&timezone=America%2FSao_Paulo&forecast_days=16&hourly=`;
   try{
     const [m,w]=await Promise.all([
-      get("https://marine-api.open-meteo.com/v1/marine"+q+"wave_height,swell_wave_period,swell_wave_direction,sea_surface_temperature"),
+      get("https://marine-api.open-meteo.com/v1/marine"+q+"wave_height,swell_wave_height,swell_wave_period,swell_wave_direction,sea_surface_temperature"),
       get("https://api.open-meteo.com/v1/forecast"+q+"wind_speed_10m,wind_direction_10m,temperature_2m,uv_index&daily=sunrise,sunset")]);
     const M=m.hourly,W=w.hourly;
     // completa com o GFS Wave (16 dias) onde o modelo padrão não tem dados
     try{
-      const G=(await get("https://marine-api.open-meteo.com/v1/marine"+q+"wave_height,swell_wave_period,swell_wave_direction&models=ncep_gfswave025")).hourly;
-      for(const k of["wave_height","swell_wave_period","swell_wave_direction"])M[k]=M[k].map((v,i)=>v??G[k]?.[i]??null);
+      const G=(await get("https://marine-api.open-meteo.com/v1/marine"+q+"wave_height,swell_wave_height,swell_wave_period,swell_wave_direction&models=ncep_gfswave025")).hourly;
+      for(const k of["wave_height","swell_wave_height","swell_wave_period","swell_wave_direction"])M[k]=M[k].map((v,i)=>v??G[k]?.[i]??null);
     }catch(e){}
     const tipo=g=>g==null?"":dif(g,p[3])>120?"terral":dif(g,p[3])<60?"maral":"lateral";
     const grau=n=>n==null?"–":Math.round(n)+"°";
@@ -94,7 +94,7 @@ async function card(p){
     const info=i=>{
       const h=M.wave_height[i],per=M.swell_wave_period[i],sd=M.swell_wave_direction[i],v=W.wind_speed_10m[i],vd=W.wind_direction_10m[i];
       const seta=g=>g==null?"":`<i style="transform:rotate(${g+180}deg)">↑</i>`;
-      return{h,n:nota(h,per,sd,v,vd,p[3]),sw:h==null?"–":`${seta(sd)} ${pt(sd)}<br>${f(per)} s`,ve:v==null?"–":`${seta(vd)} ${pt(vd)}<br>${Math.round(v)} km/h<br><b style="font-size:.95rem">${tipo(vd)}</b>`,t:h==null?"sem dados":`swell ${pt(sd)} ${f(per)} s, vento ${tipo(vd)} (${pt(vd)}) ${Math.round(v)} km/h`}};
+      return{h,n:nota(h,per,sd,v,vd,p[3]),sw:h==null?"–":`${seta(sd)} ${pt(sd)}<br>${f(M.swell_wave_height[i])} m, ${f(per)} s`,ve:v==null?"–":`${seta(vd)} ${pt(vd)}<br>${Math.round(v)} km/h<br><b style="font-size:.95rem">${tipo(vd)}</b>`,t:h==null?"sem dados":`swell ${pt(sd)} ${f(per)} s, vento ${tipo(vd)} (${pt(vd)}) ${Math.round(v)} km/h`}};
     const hora=+new Intl.DateTimeFormat("en-GB",{hour:"2-digit",hourCycle:"h23",timeZone:"America/Sao_Paulo"}).format(new Date());
     const a=info(hora);
     let html=`<summary><span class="n">${p[0]}</span><br><span class="h">${f(a.h)} m</span><span class="tag ${a.n}">${a.n}</span><br><small>Agora: ${a.t}<br>${clima(hora,0)}</small></summary>`;
