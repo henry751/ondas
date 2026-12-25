@@ -78,16 +78,26 @@ async function card(p){
   const q=`?latitude=${p[1]}&longitude=${p[2]}&timezone=America%2FSao_Paulo&forecast_days=16&hourly=`;
   try{
     const [m,w]=await Promise.all([
-      get("https://marine-api.open-meteo.com/v1/marine"+q+"wave_height,swell_wave_period,swell_wave_direction"),
-      get("https://api.open-meteo.com/v1/forecast"+q+"wind_speed_10m,wind_direction_10m")]);
+      get("https://marine-api.open-meteo.com/v1/marine"+q+"wave_height,swell_wave_period,swell_wave_direction,sea_surface_temperature"),
+      get("https://api.open-meteo.com/v1/forecast"+q+"wind_speed_10m,wind_direction_10m,temperature_2m,uv_index&daily=sunrise,sunset")]);
     const M=m.hourly,W=w.hourly;
+    // completa com o GFS Wave (16 dias) onde o modelo padrão não tem dados
+    try{
+      const G=(await get("https://marine-api.open-meteo.com/v1/marine"+q+"wave_height,swell_wave_period,swell_wave_direction&models=ncep_gfswave025")).hourly;
+      for(const k of["wave_height","swell_wave_period","swell_wave_direction"])M[k]=M[k].map((v,i)=>v??G[k]?.[i]??null);
+    }catch(e){}
+    const tipo=g=>g==null?"":dif(g,p[3])>120?"terral":dif(g,p[3])<60?"maral":"lateral";
+    const grau=n=>n==null?"–":Math.round(n)+"°";
+    const clima=(i,d)=>{
+      const uv=W.uv_index.slice(d*24,d*24+24).filter(x=>x!=null);
+      return`Água ${grau(M.sea_surface_temperature[i])}, ar ${grau(W.temperature_2m[i])}, UV máx. ${uv.length?Math.round(Math.max(...uv)):"–"}<br>Sol: nasce ${w.daily.sunrise[d]?.slice(11)??"–"}, se põe ${w.daily.sunset[d]?.slice(11)??"–"}`};
     const info=i=>{
       const h=M.wave_height[i],per=M.swell_wave_period[i],sd=M.swell_wave_direction[i],v=W.wind_speed_10m[i],vd=W.wind_direction_10m[i];
       const seta=g=>g==null?"":`<i style="transform:rotate(${g+180}deg)">↑</i>`;
-      return{h,n:nota(h,per,sd,v,vd,p[3]),sw:h==null?"–":`${seta(sd)} ${pt(sd)}<br>${f(per)} s`,ve:v==null?"–":`${seta(vd)} ${pt(vd)}<br>${Math.round(v)} km/h`,t:h==null?"sem dados":`swell ${pt(sd)} ${f(per)} s, vento ${pt(vd)} ${Math.round(v)} km/h`}};
+      return{h,n:nota(h,per,sd,v,vd,p[3]),sw:h==null?"–":`${seta(sd)} ${pt(sd)}<br>${f(per)} s`,ve:v==null?"–":`${seta(vd)} ${pt(vd)}<br>${Math.round(v)} km/h<br><b style="font-size:.95rem">${tipo(vd)}</b>`,t:h==null?"sem dados":`swell ${pt(sd)} ${f(per)} s, vento ${tipo(vd)} (${pt(vd)}) ${Math.round(v)} km/h`}};
     const hora=+new Intl.DateTimeFormat("en-GB",{hour:"2-digit",hourCycle:"h23",timeZone:"America/Sao_Paulo"}).format(new Date());
     const a=info(hora);
-    let html=`<summary><span class="n">${p[0]}</span><br><span class="h">${f(a.h)} m</span><span class="tag ${a.n}">${a.n}</span><br><small>Agora: ${a.t}</small></summary>`;
+    let html=`<summary><span class="n">${p[0]}</span><br><span class="h">${f(a.h)} m</span><span class="tag ${a.n}">${a.n}</span><br><small>Agora: ${a.t}<br>${clima(hora,0)}</small></summary>`;
     let barras=[],tab="";
     for(let d=0;d<M.time.length/24;d++){
       const data=new Date(M.time[d*24]);
@@ -96,7 +106,7 @@ async function card(p){
       const top=xs.reduce((m,[,x])=>(x.h??-1)>(m.h??-1)?x:m,xs[0][1]);
       barras.push({h:top.h||0,n:top.n,dia});
       if(d===7)tab+=`<p><b>Daqui pra frente é só tendência</b></p>`;
-      tab+=`<table><caption>${dia}</caption><tr><th>Hora<th>Onda<th>Swell<th>Vento<th>Nota</tr>`+xs.map(([hr,x])=>`<tr><td>${hr}h<td><b>${f(x.h)}</b> m<td>${x.sw}<td>${x.ve}<td><span class="tag ${x.n}">${x.n}</span></tr>`).join("")+"</table>";
+      tab+=`<table><caption>${dia}</caption><tr><td colspan="5">${clima(d*24+12,d)}</tr><tr><th>Hora<th>Onda<th>Swell<th>Vento<th>Nota</tr>`+xs.map(([hr,x])=>`<tr><td>${hr}h<td><b>${f(x.h)}</b> m<td>${x.sw}<td>${x.ve}<td><span class="tag ${x.n}">${x.n}</span></tr>`).join("")+"</table>";
     }
     const max=Math.max(1,...barras.map(x=>x.h));
     html+=`<div class="graf">`+barras.map(x=>`<div class="${x.n}" title="${x.dia}: ${f(x.h)} m" style="height:${x.h/max*100}%"></div>`).join("")+`</div><div class="eixo"><span>hoje</span><span>maior onda por dia, até ${f(max)} m</span><span>${barras.length} dias</span></div><br>`+tab;
