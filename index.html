@@ -88,9 +88,18 @@ async function card(p){
     }catch(e){}
     const tipo=g=>g==null?"":dif(g,p[3])>120?"terral":dif(g,p[3])<60?"maral":"lateral";
     const grau=n=>n==null?"–":Math.round(n)+"°";
+    // primeira claridade: sol 6° abaixo do horizonte, calculada a partir do nascer
+    const claridade=t=>{
+      if(!t)return"–";
+      const r=Math.PI/180,nasc=new Date(t);
+      const n=Math.floor((nasc-new Date(nasc.getFullYear(),0,0))/864e5);
+      const dec=-23.44*r*Math.cos(2*Math.PI*(n+10)/365),lat=p[1]*r;
+      const H=a=>Math.acos((Math.sin(a*r)-Math.sin(lat)*Math.sin(dec))/(Math.cos(lat)*Math.cos(dec)))/r;
+      const x=new Date(nasc-(H(-6)-H(-0.833))*4*60000);
+      return x.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})};
     const clima=(i,d)=>{
       const uv=W.uv_index.slice(d*24,d*24+24).filter(x=>x!=null);
-      return`Água ${grau(M.sea_surface_temperature[i])}, ar ${grau(W.temperature_2m[i])}, UV máx. ${uv.length?Math.round(Math.max(...uv)):"–"}<br>Sol: nasce ${w.daily.sunrise[d]?.slice(11)??"–"}, se põe ${w.daily.sunset[d]?.slice(11)??"–"}`};
+      return`Água ${grau(M.sea_surface_temperature[i])}, ar ${grau(W.temperature_2m[i])}, UV máx. ${uv.length?Math.round(Math.max(...uv)):"–"}<br>Primeira claridade ${claridade(w.daily.sunrise[d])}<br>Sol: nasce ${w.daily.sunrise[d]?.slice(11)??"–"}, se põe ${w.daily.sunset[d]?.slice(11)??"–"}`};
     const info=i=>{
       const h=M.wave_height[i],per=M.swell_wave_period[i],sd=M.swell_wave_direction[i],v=W.wind_speed_10m[i],vd=W.wind_direction_10m[i];
       const seta=g=>g==null?"":`<i style="transform:rotate(${g+180}deg)">↑</i>`;
