@@ -110,6 +110,9 @@ async function card(p){
     }
     const max=Math.max(1,...barras.map(x=>x.h));
     html+=`<div class="graf">`+barras.map(x=>`<div class="${x.n}" title="${x.dia}: ${f(x.h)} m" style="height:${x.h/max*100}%"></div>`).join("")+`</div><div class="eixo"><span>hoje</span><span>maior onda por dia, até ${f(max)} m</span><span>${barras.length} dias</span></div><br>`+tab;
+    const sites=[["Surfguru","https://surfguru.com.br"],["Waves","https://www.waves.com.br"]];
+    if(p[0].startsWith("Itanhaém"))sites.push(["Surf-Forecast","https://www.surf-forecast.com/breaks/Itanhaem/forecasts/latest"]);
+    html+=`<p>Comparar em: `+sites.map(([n,u])=>`<a style="color:var(--ac);margin-right:14px" href="${u}" target="_blank" rel="noopener">${n}</a>`).join("")+"</p>";
     el.innerHTML=html;
   }catch(e){
     el.innerHTML=`<summary><span class="n">${p[0]}</span><br><small>Não carregou. Verifique a internet e toque em Atualizar previsão.</small></summary>`;
